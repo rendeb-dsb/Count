@@ -37,19 +37,20 @@
   .monthly-chart h3 { font-size:19px; margin:0 0 8px; }
   .monthly-chart svg { display:block; width:100%; height:auto; overflow:visible; }
   .chart-legend { display:flex; flex-wrap:wrap; gap:8px 18px; margin:10px 0 0; font-size:14px; }
-  .chart-legend span { display:inline-flex; align-items:center; gap:6px; }
+  .chart-legend button { display:inline-flex; align-items:center; gap:6px; font-size:14px; padding:6px 10px; background:#f5f5f5; box-shadow:0 2px 0 #999; }
+  .chart-legend button[aria-pressed="true"] { background:#bcbcbc; box-shadow:inset 0 2px 4px #777; transform:translateY(1px); }
   .chart-swatch { width:22px; height:4px; border-radius:2px; display:inline-block; }
   .chart-empty { font-size:15px; color:#555; }
 
   details summary::-webkit-details-marker { display:none; }
   .menu {
-    position:absolute; z-index:20; left:0; top:30px; width:103.33px;
+    position:absolute; z-index:20; left:0; top:30px; width:160px;
     background:#eee; border:1px solid #aaa; box-shadow:0 8px 18px rgba(0,0,0,.20);
     display:flex; flex-direction:column; gap:0;
   }
   .menu button {
-    width:100%; height:18.75px; border:0; border-radius:0; background:#eee;
-    text-align:left; padding:0 9.33px; font-size:12.5px;
+    width:100%; height:34px; border:0; border-radius:0; background:#eee;
+    text-align:left; padding:0 9.33px; font-size:25px;
   }
   .menu button:hover { background:#e5e5e5; }
   .menu button:disabled {
@@ -105,7 +106,7 @@
 <body>
 <header>
   <h1>Count</h1>
-  <div class="version">v34</div>
+  <div class="version">v35</div>
 </header>
 <div class="since-new">Time since last new record: <span id="timeSinceNew">—</span></div>
 
@@ -502,7 +503,7 @@ function showSummary() {
     tr.append(day,date,total); tbody.appendChild(tr);
   }
 }
-function renderMonthlyGraph() {
+function renderMonthlyGraph(selectedYears = new Set([new Date().getFullYear()])) {
   const host=document.getElementById("monthlyGraph");
   const legend=document.getElementById("monthlyLegend");
   host.replaceChildren(); legend.replaceChildren();
@@ -514,13 +515,8 @@ function renderMonthlyGraph() {
     if (!yearly.has(year)) yearly.set(year,Array(12).fill(0));
     yearly.get(year)[month-1]++;
   }
-  if (!yearly.size) {
-    const empty=document.createElement("div");
-    empty.className="chart-empty";
-    empty.textContent="No records to graph.";
-    host.appendChild(empty);
-    return;
-  }
+  const currentYear = new Date().getFullYear();
+  if (!yearly.has(currentYear)) yearly.set(currentYear, Array(12).fill(0));
   const NS="http://www.w3.org/2000/svg";
   const svg=document.createElementNS(NS,"svg");
   svg.setAttribute("viewBox","0 0 560 310");
@@ -534,7 +530,7 @@ function renderMonthlyGraph() {
     return el;
   };
   const left=48,right=548,top=16,bottom=268;
-  const max=Math.max(1,...[...yearly.values()].flat());
+  const max=Math.max(1,...[...yearly.entries()].filter(([year])=>selectedYears.has(year)).flatMap(([,values])=>values));
   const step=Math.max(1,Math.ceil(max/5));
   const ceiling=step*5;
   const x=i=>left+(right-left)*i/11;
@@ -551,6 +547,7 @@ function renderMonthlyGraph() {
   const colors=["#1565c0","#d84315","#2e7d32","#7b1fa2","#00838f","#ad1457","#6d4c41","#455a64","#827717","#ef6c00"];
   [...yearly.entries()].sort((a,b)=>a[0]-b[0]).forEach(([year,values],index)=>{
     const color=colors[index%colors.length];
+    if (selectedYears.has(year)) {
     add("polyline",{points:values.map((value,i)=>`${x(i)},${y(value)}`).join(" "),fill:"none",stroke:color,"stroke-width":3,"stroke-linecap":"round","stroke-linejoin":"round"});
     values.forEach((value,i)=>{
       const dot=add("circle",{cx:x(i),cy:y(value),r:3.4,fill:color});
@@ -558,7 +555,15 @@ function renderMonthlyGraph() {
       title.textContent=`${year} ${months[i]}: ${value}`;
       dot.appendChild(title);
     });
-    const item=document.createElement("span");
+    }
+    const item=document.createElement("button");
+    item.type="button";
+    item.setAttribute("aria-pressed", String(selectedYears.has(year)));
+    item.onclick=()=>{
+      if (selectedYears.has(year)) selectedYears.delete(year);
+      else selectedYears.add(year);
+      renderMonthlyGraph(selectedYears);
+    };
     const swatch=document.createElement("i");
     swatch.className="chart-swatch";
     swatch.style.backgroundColor=color;
